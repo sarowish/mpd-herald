@@ -1,10 +1,10 @@
-use std::{fs, sync::LazyLock};
+use std::{fs, io::ErrorKind, path::Path, sync::LazyLock};
 
 use crate::{
     format::CompiledFormat,
     utils::{self},
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use discord_presence::models::DisplayType as PresenceDisplayType;
 use serde::{Deserialize, de};
 
@@ -172,12 +172,49 @@ impl Default for Config {
 impl Config {
     pub fn new() -> Result<Self> {
         let config_path = utils::get_config_dir()?.join(CONFIG_FILE);
-        let config_str = fs::read_to_string(config_path);
+        Self::from_path(&config_path)
+    }
 
-        Ok(if let Ok(config_str) = &config_str {
-            toml::from_str::<Self>(config_str)?
-        } else {
-            Self::default()
-        })
+    fn from_path(path: &Path) -> Result<Self> {
+        match fs::read_to_string(path) {
+            Ok(config_str) => toml::from_str::<Self>(&config_str)
+                .with_context(|| format!("failed to parse {}", path.display())),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error).with_context(|| format!("failed to read {}", path.display())),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn missing_config_uses_defaults() {
+        let dir = tempdir().unwrap();
+        let config = Config::from_path(&dir.path().join("missing.toml")).unwrap();
+
+        assert_eq!(config.host, "localhost");
+        assert_eq!(config.port, 6600);
+    }
+
+    #[test]
+    fn malformed_config_returns_an_error() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        fs::write(&path, "port = \"invalid\"").unwrap();
+
+        assert!(Config::from_path(&path).is_err());
+    }
+
+    #[test]
+    fn config_read_errors_are_not_treated_as_missing() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        fs::write(&path, [0xff]).unwrap();
+
+        assert!(Config::from_path(&path).is_err());
     }
 }
