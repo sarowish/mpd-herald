@@ -27,6 +27,7 @@ regex-lite = "0.1.8"
 reqwest = { version = "0.13.1", features = ["form", "query", "gzip", "json"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
+tempfile = "3.27.0"
 tokio = { version = "1.48.0", features = ["full"] }
 toml = "0.9.10"
 tracing = "0.1.44"
@@ -38,6 +39,3 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = "symbols"
-
-[dev-dependencies]
-tempfile = "3.27.0"

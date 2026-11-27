@@ -3,13 +3,14 @@ use crate::{
     config::CONFIG,
     mpd::{SongInfo, get_image},
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use async_channel::{Receiver, Sender};
 use bytes::BytesMut;
 use image::{DynamicImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use mpd_client::Client as MpdClient;
 use notify_rust::{Hint, Image, Notification, NotificationHandle};
-use std::{fs::File, path::Path};
+use std::path::Path;
+use tempfile::NamedTempFile;
 use tracing::{info, warn};
 use url::Url;
 
@@ -103,14 +104,25 @@ fn image_to_hint(bytes: &BytesMut) -> Result<Hint> {
     image = image.resize(128, 128, FilterType::Gaussian);
 
     if let Ok(path) = cached {
-        let file = File::create(&path)?;
-        let encoder = JpegEncoder::new_with_quality(file, 90);
-        image.write_with_encoder(encoder)?;
-
+        write_cached_image(&image, &path)?;
         image_path_hint(&path)
     } else {
         image_data_hint(image)
     }
+}
+
+/// Writes to a temporary file first, so a failed write never leaves a
+/// broken image at `path` for later lookups to pick up.
+fn write_cached_image(image: &DynamicImage, path: &Path) -> Result<()> {
+    let dir = path
+        .parent()
+        .with_context(|| format!("{} has no parent directory", path.display()))?;
+    let mut file = NamedTempFile::new_in(dir)?;
+
+    image.write_with_encoder(JpegEncoder::new_with_quality(&mut file, 90))?;
+    file.persist(path)?;
+
+    Ok(())
 }
 
 fn image_data_hint(image: DynamicImage) -> Result<Hint> {
@@ -138,6 +150,17 @@ mod tests {
             hint,
             Hint::ImagePath("file:///cache/mpd%20herald/cover%231.jpg".into())
         );
+    }
+
+    #[test]
+    fn failed_cache_write_leaves_no_file_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cover.jpg");
+        // JPEG can't encode images wider than 65535 pixels.
+        let image = DynamicImage::new_rgb8(65_536, 1);
+
+        assert!(write_cached_image(&image, &path).is_err());
+        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
     }
 
     #[test]
