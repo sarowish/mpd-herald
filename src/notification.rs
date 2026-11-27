@@ -7,38 +7,10 @@ use anyhow::Result;
 use async_channel::{Receiver, Sender};
 use bytes::BytesMut;
 use image::{GenericImageView, codecs::jpeg::JpegEncoder, imageops::FilterType};
-use mpd_client::{Client as MpdClient, responses::PlayState};
+use mpd_client::Client as MpdClient;
 use notify_rust::{Hint, Image, Notification, NotificationHandle};
 use std::fs::File;
 use tracing::{info, warn};
-
-struct NotificationText {
-    summary: String,
-    body: String,
-}
-
-impl From<&SongInfo> for NotificationText {
-    fn from(song: &SongInfo) -> Self {
-        let notification_config = &CONFIG.notification;
-
-        let (summary, body) = match song.state {
-            PlayState::Stopped => (
-                notification_config.stopped_text.summary.render(song),
-                notification_config.stopped_text.body.render(song),
-            ),
-            PlayState::Playing => (
-                notification_config.playing_text.summary.render(song),
-                notification_config.playing_text.body.render(song),
-            ),
-            PlayState::Paused => (
-                notification_config.paused_text.summary.render(song),
-                notification_config.paused_text.body.render(song),
-            ),
-        };
-
-        Self { summary, body }
-    }
-}
 
 pub struct NotificationEvent {
     pub client: MpdClient,
@@ -86,11 +58,11 @@ pub async fn run(rx: NotificationReceiver) -> Result<()> {
 }
 
 pub async fn init(song: &SongInfo, art: Option<BytesMut>) -> Result<Notification> {
-    let text = NotificationText::from(song);
+    let text = CONFIG.notification.text_for(song.state);
 
     let mut n = Notification::new()
-        .summary(&text.summary)
-        .body(&text.body)
+        .summary(&text.summary.render(song))
+        .body(&text.body.render(song))
         .timeout(CONFIG.notification.timeout)
         .finalize();
 

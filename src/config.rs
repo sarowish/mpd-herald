@@ -5,6 +5,7 @@ use crate::{
     utils::{self},
 };
 use anyhow::{Context, Result};
+use mpd_client::responses::PlayState;
 use serde::{Deserialize, de};
 
 pub static CONFIG: LazyLock<Config> = LazyLock::new(|| match Config::new() {
@@ -41,6 +42,16 @@ pub struct NotificationConfig {
     pub playing_text: NotificationText,
     pub paused_text: NotificationText,
     pub stopped_text: NotificationText,
+}
+
+impl NotificationConfig {
+    pub fn text_for(&self, state: PlayState) -> &NotificationText {
+        match state {
+            PlayState::Stopped => &self.stopped_text,
+            PlayState::Playing => &self.playing_text,
+            PlayState::Paused => &self.paused_text,
+        }
+    }
 }
 
 impl Default for NotificationConfig {
