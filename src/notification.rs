@@ -6,7 +6,7 @@ use crate::{
 use anyhow::Result;
 use async_channel::{Receiver, Sender};
 use bytes::BytesMut;
-use image::{GenericImageView, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use image::{DynamicImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use mpd_client::Client as MpdClient;
 use notify_rust::{Hint, Image, Notification, NotificationHandle};
 use std::{fs::File, path::Path};
@@ -109,14 +109,12 @@ fn image_to_hint(bytes: &BytesMut) -> Result<Hint> {
 
         image_path_hint(&path)
     } else {
-        let (width, height) = image.dimensions();
-
-        Ok(Hint::ImageData(Image::from_rgb(
-            width.cast_signed(),
-            height.cast_signed(),
-            image.into_bytes(),
-        )?))
+        image_data_hint(image)
     }
+}
+
+fn image_data_hint(image: DynamicImage) -> Result<Hint> {
+    Ok(Hint::ImageData(Image::try_from(image.into_rgba8())?))
 }
 
 /// The notification spec expects `image-path` to be a `file://` URI or an
@@ -140,5 +138,12 @@ mod tests {
             hint,
             Hint::ImagePath("file:///cache/mpd%20herald/cover%231.jpg".into())
         );
+    }
+
+    #[test]
+    fn image_data_hint_accepts_images_with_alpha() {
+        let hint = image_data_hint(DynamicImage::new_rgba8(2, 2)).unwrap();
+
+        assert!(matches!(hint, Hint::ImageData(_)));
     }
 }
