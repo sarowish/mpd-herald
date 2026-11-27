@@ -65,6 +65,7 @@ pub async fn init(song: &SongInfo, art: Option<BytesMut>) -> Result<Notification
         .body(&text.body.render(song))
         .timeout(CONFIG.notification.timeout)
         .hint(Hint::SuppressSound(true))
+        .hint(Hint::Transient(true))
         .finalize();
 
     if !song.url.is_empty()
