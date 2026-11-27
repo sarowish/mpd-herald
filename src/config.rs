@@ -5,7 +5,6 @@ use crate::{
     utils::{self},
 };
 use anyhow::{Context, Result};
-use discord_presence::models::DisplayType as PresenceDisplayType;
 use serde::{Deserialize, de};
 
 pub static CONFIG: LazyLock<Config> = LazyLock::new(|| match Config::new() {
@@ -58,18 +57,18 @@ impl Default for NotificationConfig {
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "snake_case")]
-pub enum DisplayType {
+pub enum DiscordRpcDisplayType {
     Name = 0,
     State = 1,
     Details = 2,
 }
 
-impl From<&DisplayType> for PresenceDisplayType {
-    fn from(value: &DisplayType) -> Self {
+impl From<&DiscordRpcDisplayType> for discord_presence::models::DisplayType {
+    fn from(value: &DiscordRpcDisplayType) -> Self {
         match value {
-            DisplayType::Name => Self::Name,
-            DisplayType::State => Self::State,
-            DisplayType::Details => Self::Details,
+            DiscordRpcDisplayType::Name => Self::Name,
+            DiscordRpcDisplayType::State => Self::State,
+            DiscordRpcDisplayType::Details => Self::Details,
         }
     }
 }
@@ -109,7 +108,7 @@ pub struct DiscordRpcConfig {
     pub small_text: CompiledFormat,
     pub large_image: String,
     pub small_image: String,
-    pub display_type: DisplayType,
+    pub display_type: DiscordRpcDisplayType,
     #[serde(deserialize_with = "deserialize_discord_rpc_buttons")]
     pub buttons: Vec<DiscordRpcButton>,
 }
@@ -125,7 +124,7 @@ impl Default for DiscordRpcConfig {
             small_text: CompiledFormat::default(),
             large_image: String::default(),
             small_image: String::default(),
-            display_type: DisplayType::State,
+            display_type: DiscordRpcDisplayType::State,
             buttons: Vec::new(),
         }
     }
