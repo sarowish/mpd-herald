@@ -9,8 +9,9 @@ use bytes::BytesMut;
 use image::{GenericImageView, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use mpd_client::Client as MpdClient;
 use notify_rust::{Hint, Image, Notification, NotificationHandle};
-use std::fs::File;
+use std::{fs::File, path::Path};
 use tracing::{info, warn};
+use url::Url;
 
 pub struct NotificationEvent {
     pub client: MpdClient,
@@ -95,7 +96,7 @@ fn image_to_hint(bytes: &BytesMut) -> Result<Hint> {
     if let Ok(path) = &cached
         && path.exists()
     {
-        return Ok(Hint::ImagePath(path.to_string_lossy().to_string()));
+        return image_path_hint(path);
     }
 
     let mut image = image::load_from_memory(bytes)?;
@@ -106,7 +107,7 @@ fn image_to_hint(bytes: &BytesMut) -> Result<Hint> {
         let encoder = JpegEncoder::new_with_quality(file, 90);
         image.write_with_encoder(encoder)?;
 
-        Ok(Hint::ImagePath(path.to_string_lossy().to_string()))
+        image_path_hint(&path)
     } else {
         let (width, height) = image.dimensions();
 
@@ -115,5 +116,29 @@ fn image_to_hint(bytes: &BytesMut) -> Result<Hint> {
             height.cast_signed(),
             image.into_bytes(),
         )?))
+    }
+}
+
+/// The notification spec expects `image-path` to be a `file://` URI or an
+/// icon name, not a bare path.
+fn image_path_hint(path: &Path) -> Result<Hint> {
+    let uri = Url::from_file_path(path)
+        .map_err(|()| anyhow::anyhow!("{} is not an absolute path", path.display()))?;
+
+    Ok(Hint::ImagePath(uri.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_path_hint_is_a_percent_encoded_file_uri() {
+        let hint = image_path_hint(Path::new("/cache/mpd herald/cover#1.jpg")).unwrap();
+
+        assert_eq!(
+            hint,
+            Hint::ImagePath("file:///cache/mpd%20herald/cover%231.jpg".into())
+        );
     }
 }
