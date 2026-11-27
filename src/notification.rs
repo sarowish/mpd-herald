@@ -64,6 +64,7 @@ pub async fn init(song: &SongInfo, art: Option<BytesMut>) -> Result<Notification
         .summary(&text.summary.render(song))
         .body(&text.body.render(song))
         .timeout(CONFIG.notification.timeout)
+        .urgency(CONFIG.notification.urgency.into())
         .hint(Hint::SuppressSound(true))
         .hint(Hint::Transient(true))
         .finalize();

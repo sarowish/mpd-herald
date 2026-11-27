@@ -34,11 +34,28 @@ impl NotificationText {
     }
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationUrgency {
+    Low,
+    Normal,
+}
+
+impl From<NotificationUrgency> for notify_rust::Urgency {
+    fn from(value: NotificationUrgency) -> Self {
+        match value {
+            NotificationUrgency::Low => Self::Low,
+            NotificationUrgency::Normal => Self::Normal,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationConfig {
     pub enable: bool,
     pub timeout: i32,
+    pub urgency: NotificationUrgency,
     pub playing_text: NotificationText,
     pub paused_text: NotificationText,
     pub stopped_text: NotificationText,
@@ -59,6 +76,7 @@ impl Default for NotificationConfig {
         Self {
             enable: true,
             timeout: 6000,
+            urgency: NotificationUrgency::Normal,
             playing_text: NotificationText::new("  %title%", "%albumartist% - %album%"),
             paused_text: NotificationText::new("  %title%", "%albumartist% - %album%"),
             stopped_text: NotificationText::new("Stopped", ""),

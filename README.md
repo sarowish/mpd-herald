@@ -91,6 +91,7 @@ port = 6600
 [notification]
 enable = true
 timeout = 6000
+urgency = "normal"
 
 [notification.playing_text]
 summary = "Playing %title%"
@@ -139,6 +140,7 @@ The `[notification]` section has:
 | ---------------------- | -------------------------------- | --------------------------- |
 | `enable`               | Enable this integration.         | `true`                      |
 | `timeout`              | Display timeout in milliseconds. | `6000`                      |
+| `urgency`              | Urgency: `low` or `normal`.      | `"normal"`                  |
 | `playing_text.summary` | Summary shown while playing.     | `play icon + "%title%"`     |
 | `playing_text.body`    | Body shown while playing.        | `"%albumartist% - %album%"` |
 | `paused_text.summary`  | Summary shown while paused.      | `pause icon + "%title%"`    |
